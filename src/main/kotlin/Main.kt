@@ -1,4 +1,7 @@
 package ru.netology
+
+import java.io.IO.println
+
 enum class CardType { MASTERCARD, VISA, MIR }
 
 data class TransferResult(
@@ -18,21 +21,32 @@ fun calculateTransfer(cardType: CardType = CardType.MIR, previousTransfersInMont
 
     when (cardType) {
         CardType.MASTERCARD -> {
-            if (previousTransfersInMonth < 75_000) {
-                // Лимит не достигнут, комиссия не взимается
-                commission = 0.0
+            val threshold = 75_000.0
+
+            if (previousTransfersInMonth >= threshold) {
+                // Предыдущие переводы уже превышают порог, берем комиссию сразу
+                commission = transferAmount * 0.006 + 20
             } else {
-                // Расчёт комиссии для части суммы свыше лимита
-                val excessAmount = maxOf(transferAmount - (75_000 - previousTransfersInMonth), 0.0)
-                commission = excessAmount * 0.006 + 20
+                val remainingThreshold = threshold - previousTransfersInMonth
+
+                if (remainingThreshold >= transferAmount) {
+                    // Платеж укладывается в оставшийся льготный остаток
+                    commission = 0.0
+                } else {
+                    // Часть суммы превышает порог
+                    val overLimitAmount = transferAmount - remainingThreshold
+                    commission = overLimitAmount * 0.006 + 20
+                }
             }
         }
+
         CardType.VISA -> {
             commission = transferAmount * 0.0075
             if (commission < 35) {
                 commission = 35.0
             }
         }
+
         CardType.MIR -> {
             commission = 0.0
         }
@@ -49,11 +63,14 @@ fun main() {
     println(result1) // Успех, комиссия 0
 
     val result2 = calculateTransfer(CardType.VISA, 0.0, 10_000.0)
-    println(result2) // Успех, комиссия ~75 рублей (минимум 35 руб.)
+    println(result2) // Успех, комиссия минимум 35 рублей
 
     val result3 = calculateTransfer(CardType.MASTERCARD, 80_000.0, 100_000.0)
     println(result3) // Ошибка, превышен месячный лимит
 
-    val result4 = calculateTransfer(CardType.VISA, 0.0, 150_000.0)
-    println(result4) // Успех, комиссия около 1125 рублей
+    val result4 = calculateTransfer(CardType.MASTERCARD, 70_000.0, 10_000.0)
+    println(result4) // Оплата полной суммы без комиссии
+
+    val result5 = calculateTransfer(CardType.MASTERCARD, 70_000.0, 15_000.0)
+    println(result5) // Условие: лимит превышен на 5 тыс., считается комиссия только с 5 тыс.
 }
